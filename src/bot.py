@@ -33,6 +33,7 @@ from uyacomponlinepinger import uyacomppinger
 from uyagamehistoryfeed import uyagamehistoryfeed
 from mapchecker import setup_mapchecker, handle_mapchecker_message
 from altchecker import handle_alt_message
+from reactionroles import ReactionRoles
 
 load_dotenv()
 TOKEN = os.getenv('DISCORD_TOKEN')
@@ -50,6 +51,7 @@ client = discord.Bot(intents=intents)
 
 MOD_SSH_COMMANDS = ModSshCommands()
 COMMUNITY_RESET_MANAGER = CommunityResetManager(client, config_get, MOD_SSH_COMMANDS)
+REACTION_ROLES = ReactionRoles(client)
 
 # create Slash Command group with bot.create_group
 deadlocked = client.create_group("deadlocked", "Commands related to deadlocked.", guild_ids=config_get(['Stats', 'GuildIds']))
@@ -196,20 +198,21 @@ async def daily_inactive_check():
 @client.event
 async def on_ready():
     if not hasattr(client, "inactive_task"):
-        client.inactive_task = client.loop.create_task(daily_inactive_check())
-    print(f'{client.user} has connected to Discord!')
+        client.inactive_task = client.loop.create_task(
+            daily_inactive_check()
+        )
 
+    try:
+        await REACTION_ROLES.refresh()
+    except Exception:
+        print(traceback.format_exc())
+
+    print(f'{client.user} has connected to Discord!')
 
 @client.event
 async def on_raw_reaction_add(payload):
-  user_id = payload.user_id
-  message_id = payload.message_id
-  emoji = payload.emoji
-
-  # print("user:",user_id)
-  # print("message:",message_id)
-  # print("emoji:",emoji)
-  # print("emoji_id:",emoji.id)
+  await REACTION_ROLES.handle_reaction(payload, add=True)
+  await COMMUNITY_RESET_MANAGER.handle_reaction(payload)
 
   if message_id == config_get(["ReactionRoles", "MessageId"]):
     user = get(client.get_all_members(), id=user_id)
@@ -338,14 +341,8 @@ async def on_message(message):
 
 @client.event
 async def on_raw_reaction_remove(payload):
-  user_id = payload.user_id
-  message_id = payload.message_id
-  emoji = payload.emoji
-
-  # print("user:",user_id)
-  # print("message:",message_id)
-  # print("emoji:",emoji)
-  # print("emoji_id:",emoji.id)
+  await REACTION_ROLES.handle_reaction(payload, add=False)
+  await COMMUNITY_RESET_MANAGER.handle_reaction(payload)
 
   if message_id == config_get(["ReactionRoles", "MessageId"]):
     user = get(client.get_all_members(), id=user_id)
@@ -362,27 +359,11 @@ async def on_raw_reaction_remove(payload):
   await COMMUNITY_RESET_MANAGER.handle_reaction(payload)
 
 @client.event
-async def on_raw_reaction_clear(payload):
-  user_id = payload.user_id
-  message_id = payload.message_id
-  emoji = payload.emoji
-
-  # print("user:",user_id)
-  # print("message:",message_id)
-  # print("emoji:",emoji)
-  # print("emoji_id:",emoji.id)
-
-  if message_id != config_get(["ReactionRoles", "MessageId"]):
-    return
-
-  user = get(client.get_all_members(), id=user_id)
-  if not user:
-    return # no user found
-
-  for emoji_id, role_id in config_get(["ReactionRoles", "EmojisToRoles"]).items():
-    if emoji_id == str(emoji):
-      # Add the role
-      await user.remove_roles(user.guild.get_role(int(role_id)))
+async def on_raw_message_delete(payload):
+  try:
+    await REACTION_ROLES.handle_message_delete(payload)
+  except Exception:
+    print(traceback.format_exc())
 
 @uya.command(name="skins", description="Generate UYA multiplayer skins.")
 async def cmd_stats(

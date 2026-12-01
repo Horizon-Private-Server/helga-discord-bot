@@ -116,6 +116,22 @@ class ReactionRoles:
                     allowed_mentions=discord.AllowedMentions.none()
                 )
 
+            # Remove reactions that are not configured.
+            allowed_emojis = {
+                self.decode_emoji(emoji)
+                for emoji in config.get("EmojisToRoles", {})
+            }
+
+            for reaction in message.reactions:
+                if str(reaction.emoji) not in allowed_emojis:
+                    try:
+                        await message.clear_reaction(reaction.emoji)
+                    except discord.HTTPException:
+                        logger.exception(
+                            "Failed to clear unauthorized reaction %s",
+                            reaction.emoji
+                        )
+
             # Add configured reactions shown in the Markdown.
             existing = {
                 str(reaction.emoji)
@@ -147,9 +163,30 @@ class ReactionRoles:
         if payload.user_id == self.client.user.id:
             return
 
-        role_id = self.get_role_id(payload.emoji)
 
+        role_id = self.get_role_id(payload.emoji)
         if role_id is None:
+            if add:
+                try:
+                    channel = self.client.get_channel(payload.channel_id)
+
+                    if channel is None:
+                        channel = await self.client.fetch_channel(
+                            payload.channel_id
+                        )
+
+                    message = await channel.fetch_message(
+                        payload.message_id
+                    )
+
+                    await message.clear_reaction(payload.emoji)
+
+                except discord.HTTPException:
+                    logger.exception(
+                        "Failed to remove unauthorized reaction %s",
+                        payload.emoji
+                    )
+
             return
 
         guild = self.client.get_guild(payload.guild_id)

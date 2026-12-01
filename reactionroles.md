@@ -16,6 +16,9 @@ Any community member can tag a role shown here to let others know they are inter
 <:dl_zombie:1082111567321104454> - Survival Player
 > Interested specifically in playing the Survival custom game mode for Deadlocked.
 
+<:dlmedal3:939933314704367636> = Raids Player
+> Interested specifically in playing the Raids custom game mode for Deadlocked, featuring cooperative missions, challenging enemies and bosses, loot collection, and RPG-style progression.
+
 <:duckie:938587083939921950> = Fun Games Player
 > Join your Horizon staff and other community members in playing non-Ratchet games!
 
